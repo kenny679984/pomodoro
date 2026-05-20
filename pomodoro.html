@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟</title>
+<style>
+:root {
+  --bg: #1a1a2e;
+  --surface: #16213e;
+  --text: #eee;
+  --text-muted: #888;
+  --work: #e74c3c;
+  --work-glow: rgba(231, 76, 60, 0.3);
+  --break: #2ecc71;
+  --break-glow: rgba(46, 204, 113, 0.3);
+  --long-break: #3498db;
+  --long-break-glow: rgba(52, 152, 219, 0.3);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: 20px;
+}
+
+/* Timer ring */
+.timer-wrapper {
+  position: relative;
+  width: 300px;
+  height: 300px;
+}
+
+.timer-wrapper svg {
+  transform: rotate(-90deg);
+  width: 100%;
+  height: 100%;
+}
+
+.bg-ring {
+  fill: none;
+  stroke: #2a2a4a;
+  stroke-width: 10;
+}
+
+.progress-ring {
+  fill: none;
+  stroke: var(--work);
+  stroke-width: 10;
+  stroke-linecap: round;
+  transition: stroke 0.4s ease, stroke-dashoffset 0.95s linear;
+}
+
+.progress-ring.break-mode { stroke: var(--break); }
+.progress-ring.long-break-mode { stroke: var(--long-break); }
+
+.time-display {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.time-text {
+  font-size: 64px;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 2px;
+}
+
+.mode-label {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  transition: color 0.4s ease;
+}
+
+/* Session dots */
+.session-dots {
+  display: flex;
+  gap: 10px;
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #2a2a4a;
+  transition: background 0.3s ease, transform 0.3s ease;
+}
+
+.dot.filled { background: var(--work); transform: scale(1.2); }
+
+/* Controls */
+.controls { display: flex; gap: 16px; }
+
+.btn {
+  border: none;
+  border-radius: 50px;
+  padding: 14px 40px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  letter-spacing: 1px;
+}
+
+.btn:active { transform: scale(0.96); }
+
+.btn-start {
+  background: var(--work);
+  color: #fff;
+  box-shadow: 0 4px 24px var(--work-glow);
+}
+
+.btn-start.break-btn {
+  background: var(--break);
+  box-shadow: 0 4px 24px var(--break-glow);
+}
+
+.btn-start.long-break-btn {
+  background: var(--long-break);
+  box-shadow: 0 4px 24px var(--long-break-glow);
+}
+
+.btn-reset {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid #3a3a5a;
+}
+
+.btn-reset:hover { color: var(--text); border-color: #5a5a7a; }
+
+/* Settings */
+.settings {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+
+.setting-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.setting-item label {
+  font-size: 11px;
+  color: var(--text-muted);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.setting-item input {
+  width: 60px;
+  background: var(--surface);
+  border: 1px solid #3a3a5a;
+  border-radius: 8px;
+  color: var(--text);
+  padding: 6px 8px;
+  text-align: center;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.setting-item input:focus {
+  outline: none;
+  border-color: var(--work);
+}
+
+/* Glow effect when running */
+.progress-ring.running {
+  filter: drop-shadow(0 0 8px var(--work-glow));
+}
+
+/* Responsive */
+@media (max-width: 400px) {
+  .timer-wrapper { width: 250px; height: 250px; }
+  .time-text { font-size: 52px; }
+  .btn { padding: 12px 32px; font-size: 14px; }
+  .settings { gap: 12px; }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="timer-wrapper">
+    <svg viewBox="0 0 320 320">
+      <circle class="bg-ring" cx="160" cy="160" r="145"/>
+      <circle class="progress-ring" id="progressRing" cx="160" cy="160" r="145"/>
+    </svg>
+    <div class="time-display">
+      <span class="time-text" id="timeText">25:00</span>
+      <span class="mode-label" id="modeLabel">专注</span>
+    </div>
+  </div>
+
+  <div class="session-dots" id="sessionDots">
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+    <div class="dot"></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-start" id="btnStart" onclick="toggleTimer()">开始</button>
+    <button class="btn btn-reset" onclick="resetTimer()">重置</button>
+  </div>
+
+  <div class="settings">
+    <div class="setting-item">
+      <label>专注</label>
+      <input type="number" id="workDuration" value="25" min="1" max="120" onchange="updateDurations()">
+    </div>
+    <div class="setting-item">
+      <label>短休息</label>
+      <input type="number" id="shortBreakDuration" value="5" min="1" max="60" onchange="updateDurations()">
+    </div>
+    <div class="setting-item">
+      <label>长休息</label>
+      <input type="number" id="longBreakDuration" value="15" min="1" max="60" onchange="updateDurations()">
+    </div>
+  </div>
+</div>
+
+<script>
+const CIRCUMFERENCE = 2 * Math.PI * 145; // ~911
+
+const ring = document.getElementById('progressRing');
+const timeText = document.getElementById('timeText');
+const modeLabel = document.getElementById('modeLabel');
+const sessionDots = document.getElementById('sessionDots');
+const btnStart = document.getElementById('btnStart');
+const dots = sessionDots.querySelectorAll('.dot');
+
+// Both setAttribute (fallback) and style.setProperty (enables CSS transitions)
+ring.setAttribute('stroke-dasharray', CIRCUMFERENCE);
+ring.style.setProperty('stroke-dasharray', CIRCUMFERENCE);
+ring.style.setProperty('stroke-dashoffset', '0');
+
+const state = {
+  mode: 'work',
+  running: false,
+  remaining: 25 * 60,
+  total: 25 * 60,
+  sessionCount: 0,
+  intervalId: null,
+};
+
+const durations = { work: 25, shortBreak: 5, longBreak: 15 };
+
+let audioCtx = null;
+let audioReady = false;
+
+function ensureAudio() {
+  if (audioReady) return;
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    audioReady = true;
+  } catch (_) {}
+}
+
+function ensureNotification() {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
+
+function formatTime(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
+function getDurationForMode(mode) {
+  if (mode === 'shortBreak') return durations.shortBreak;
+  if (mode === 'longBreak') return durations.longBreak;
+  return durations.work;
+}
+
+function setModeUI() {
+  const modeNames = { work: '专注', shortBreak: '短休息', longBreak: '长休息' };
+  modeLabel.textContent = modeNames[state.mode];
+
+  ring.classList.remove('break-mode', 'long-break-mode');
+  btnStart.classList.remove('break-btn', 'long-break-btn');
+
+  if (state.mode === 'shortBreak') {
+    ring.classList.add('break-mode');
+    btnStart.classList.add('break-btn');
+  } else if (state.mode === 'longBreak') {
+    ring.classList.add('long-break-mode');
+    btnStart.classList.add('long-break-btn');
+  }
+}
+
+function updateRing() {
+  var progress = state.remaining / state.total;
+  ring.style.setProperty('stroke-dashoffset', CIRCUMFERENCE * (1 - progress));
+}
+
+function updateDisplay() {
+  timeText.textContent = formatTime(state.remaining);
+  document.title = formatTime(state.remaining) + ' - ' + modeLabel.textContent;
+  updateRing();
+}
+
+function updateDots() {
+  dots.forEach(function (d, i) {
+    d.classList.toggle('filled', i < state.sessionCount);
+  });
+}
+
+function updateDurations() {
+  durations.work = Math.max(1, parseInt(document.getElementById('workDuration').value) || 25);
+  durations.shortBreak = Math.max(1, parseInt(document.getElementById('shortBreakDuration').value) || 5);
+  durations.longBreak = Math.max(1, parseInt(document.getElementById('longBreakDuration').value) || 15);
+
+  if (!state.running) {
+    state.total = getDurationForMode(state.mode) * 60;
+    state.remaining = state.total;
+    updateDisplay();
+  }
+}
+
+function toggleTimer() {
+  if (state.running) { pause(); } else { start(); }
+}
+
+function start() {
+  ensureAudio();
+  ensureNotification();
+  state.running = true;
+  btnStart.textContent = '暂停';
+  ring.classList.add('running');
+  state.intervalId = setInterval(tick, 1000);
+}
+
+function pause() {
+  state.running = false;
+  btnStart.textContent = '开始';
+  ring.classList.remove('running');
+  clearInterval(state.intervalId);
+  state.intervalId = null;
+}
+
+function tick() {
+  state.remaining--;
+  updateDisplay();
+
+  if (state.remaining <= 0) {
+    finish();
+  }
+}
+
+function finish() {
+  clearInterval(state.intervalId);
+  state.intervalId = null;
+  state.running = false;
+
+  playBeeps();
+  notify();
+
+  if (state.mode === 'work') {
+    state.sessionCount++;
+    updateDots();
+
+    if (state.sessionCount >= 4) {
+      state.mode = 'longBreak';
+      state.total = durations.longBreak * 60;
+      state.sessionCount = 0;
+    } else {
+      state.mode = 'shortBreak';
+      state.total = durations.shortBreak * 60;
+    }
+  } else {
+    state.mode = 'work';
+    state.total = durations.work * 60;
+    updateDots();
+  }
+
+  state.remaining = state.total;
+  setModeUI();
+  ring.classList.remove('running');
+  btnStart.textContent = '开始';
+  updateDisplay();
+  updateDots();
+}
+
+function resetTimer() {
+  pause();
+  state.total = getDurationForMode(state.mode) * 60;
+  state.remaining = state.total;
+  updateDisplay();
+}
+
+function notify() {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'granted') {
+    var bodyText = state.mode === 'work' ? '休息一下吧！'
+      : state.mode === 'shortBreak' ? '休息结束，开始专注！'
+      : '长休息结束，开始专注！';
+    new Notification('番茄钟', { body: bodyText });
+  }
+}
+
+function playBeeps() {
+  if (!audioCtx) return;
+  try {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    var freq = state.mode === 'work' ? 880 : 660;
+    var now = audioCtx.currentTime;
+    [0, 0.2, 0.4].forEach(function (delay) {
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.25, now + delay);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.25);
+      osc.start(now + delay);
+      osc.stop(now + delay + 0.25);
+    });
+  } catch (_) {}
+}
+
+// Init
+document.getElementById('workDuration').value = durations.work;
+document.getElementById('shortBreakDuration').value = durations.shortBreak;
+document.getElementById('longBreakDuration').value = durations.longBreak;
+updateDisplay();
+updateDots();
+setModeUI();
+
+// Keyboard shortcut: Space to toggle (skip when typing in inputs)
+document.addEventListener('keydown', function (e) {
+  if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
+    e.preventDefault();
+    toggleTimer();
+  }
+});
+</script>
+</body>
+</html>

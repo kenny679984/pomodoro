@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__ide__getDiagnostics",
+      "Bash(start *)",
+      "Bash(pip --version)",
+      "Bash(pip3 --version)",
+      "Bash(python -c \"import tkinter; print\\('tkinter OK'\\)\")",
+      "Bash(python -c \"import tkinter.ttk; print\\('ttk OK'\\)\")",
+      "Bash(pip list *)"
+    ]
+  }
+}
